@@ -561,10 +561,10 @@ function openCommandHubModal(){
           <span style="font-size:11px;color:var(--text-dim,#a1a1aa);">${isHi ? 'मित्रों का ऋण और बकाया' : 'P2P debts & settlement'}</span>
         </div>
 
-        <div onclick="selectHubTool('events')" style="background:rgba(255,255,255,0.04);border:1px solid rgba(139,92,246,0.3);border-radius:18px;padding:16px;cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
+        <div onclick="selectHubTool('split')" style="background:rgba(255,255,255,0.04);border:1px solid rgba(139,92,246,0.3);border-radius:18px;padding:16px;cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
           <div style="font-size:24px;margin-bottom:6px;">👥</div>
-          <strong style="display:block;font-size:14px;color:#fff;">${isHi ? 'स्पेस (Spaces)' : 'Splitwise Spaces'}</strong>
-          <span style="font-size:11px;color:var(--text-dim,#a1a1aa);">${isHi ? 'ग्रुप ट्रिप और बिल बंटवारा' : 'Group trips & split bills'}</span>
+          <strong style="display:block;font-size:14px;color:#fff;">Split Groups</strong>
+          <span style="font-size:11px;color:var(--text-dim,#a1a1aa);">Divide &amp; share group bills</span>
         </div>
 
         <div onclick="selectHubTool('upi')" style="background:rgba(255,255,255,0.04);border:1px solid rgba(251,191,36,0.3);border-radius:18px;padding:16px;cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'">
@@ -715,7 +715,7 @@ function showSpendMoodToast(amt){
 }
 
 function refreshEventsViewsIfOpen(){
-  const eventsTab=document.getElementById('tab-events');
+  const eventsTab=document.getElementById('ledger-events-subview') || document.getElementById('tab-events');
   if(!eventsTab || eventsTab.style.display==='none')return;
   if(currentEventId){ renderEventDetail(); }
   else if(document.getElementById('events-list-view').style.display!=='none'){ renderEventsList(); }
@@ -809,8 +809,10 @@ async function removeEntry(id){
   await db.collection('users').doc(currentUser.uid).collection('entries').doc(id).delete();
 }
 
-document.getElementById('inc-date').value=todayStr();
-document.getElementById('exp-date').value=todayStr();
+const _incDateEl = document.getElementById('inc-date');
+if (_incDateEl) _incDateEl.value = todayStr();
+const _expDateEl = document.getElementById('exp-date');
+if (_expDateEl) _expDateEl.value = todayStr();
 
 async function addIncome(){
   await withButtonLoading('add-income-btn', async ()=>{

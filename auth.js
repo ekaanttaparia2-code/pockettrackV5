@@ -238,7 +238,18 @@ if (typeof auth !== 'undefined') {
       }, 400);
     }
   } else {
-    if (!window.isGuestMode) {
+    const hasSplitInvite = typeof window !== 'undefined' && /[?&](space|join)=/.test(window.location.search || '');
+    if (hasSplitInvite) {
+      window.isGuestMode = true;
+      currentUser = { uid: 'guest_sandbox_user', email: 'guest@pockettrack.local', isAnonymous: true, isGuest: true };
+      const authScreen = document.getElementById('auth-screen');
+      if (authScreen) authScreen.style.display = 'none';
+      const guestBanner = document.getElementById('guest-mode-banner');
+      if (guestBanner) guestBanner.style.display = 'block';
+      if (typeof updateBottomBarVisibility === 'function') updateBottomBarVisibility();
+      if (typeof setTab === 'function') setTab('ledger');
+      if (typeof switchLedgerSubView === 'function') switchLedgerSubView('split');
+    } else if (!window.isGuestMode) {
       currentUser=null;
       document.getElementById('auth-screen').style.display='flex';
       if(typeof updateBottomBarVisibility==='function') updateBottomBarVisibility();

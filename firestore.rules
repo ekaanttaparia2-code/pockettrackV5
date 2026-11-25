@@ -1,16 +1,172 @@
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (PocketTrack + Live Shared Split Groups)
+// ===============================================================
+//
+// 1. Collection: users/{userId} (+ all private subcollections)
+//    Owner-only personal entries, wallets, budgets, ledger contacts, events.
+//
+// 2. Collection: spaces/{spaceId}
+//    Document ID: ^sp_[A-Za-z0-9_-]{12,64}$ (high-entropy capability token)
+//    Fields:
+//      - id: string (immutable, == spaceId)
+//      - name: string (required, 1..60 chars)
+//      - inviteCode: string (required, 6..20 chars)
+//      - inviteActive: bool (required; only creatorUid can toggle after create)
+//      - creatorUid: string or null (immutable after create)
+//      - memberUids: list<string> (optional, max 50, used for signed-in listing)
+//      - members: list<map> (required, 1..50 items)
+//      - createdAt: int/number (optional)
+//      - updatedAt: int/number (optional)
+//
+// 3. Subcollection: spaces/{spaceId}/entries/{entryId}
+//    Fields:
+//      - id: string (required, 1..80 chars)
+//      - type: string ('expense' | 'settlement')
+//      - amountPaise: int (required, > 0 && <= 1000000000)
+//      - date: string (required, YYYY-MM-DD)
+//      - Expense fields: title (1..100), paidByMemberId, splitMode ('equal'|'exact'|'percent'), splits (1..50)
+//      - Settlement fields: fromMemberId, toMemberId (!=), method ('upi'|'cash')
+//
+// 4. Collection: spaceInvites/{inviteCode}
+//    Document ID: ^PT-[A-Z0-9]{6,10}$
+//    Fields:
+//      - spaceId: string (immutable, matches ^sp_[A-Za-z0-9_-]{12,64}$)
+//      - inviteActive: bool
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each user can only read and write their own profile and all subcollections
+
+    // --- Helper Validators ---
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidSpaceId(id) {
+      return id is string && id.matches('^sp_[A-Za-z0-9_-]{12,64}$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.matches('^PT-[A-Z0-9]{6,10}$');
+    }
+
+    function isValidDate(d) {
+      return d is string && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidSpaceDoc(data, spaceId) {
+      return data.keys().hasAll(['id', 'name', 'inviteCode', 'inviteActive', 'members', 'creatorUid'])
+        && data.id == spaceId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.inviteCode is string && data.inviteCode.size() >= 6 && data.inviteCode.size() <= 20
+        && data.inviteActive is bool
+        && data.members is list && data.members.size() >= 1 && data.members.size() <= 50
+        && (data.creatorUid == null || data.creatorUid is string)
+        && (!('memberUids' in data) || (data.memberUids is list && data.memberUids.size() <= 50));
+    }
+
+    function isSpaceCreator(spaceData) {
+      return isAuthenticated()
+        && ('creatorUid' in spaceData)
+        && spaceData.creatorUid != null
+        && request.auth.uid == spaceData.creatorUid;
+    }
+
+    function isValidSpaceEntry(data) {
+      return data.keys().hasAll(['id', 'type', 'amountPaise', 'date'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.type in ['expense', 'settlement']
+        && data.amountPaise is int && data.amountPaise > 0 && data.amountPaise <= 1000000000
+        && isValidDate(data.date)
+        && (
+          (data.type == 'expense'
+            && data.keys().hasAll(['title', 'paidByMemberId', 'splitMode', 'splits'])
+            && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+            && data.paidByMemberId is string && data.paidByMemberId.size() >= 1 && data.paidByMemberId.size() <= 64
+            && data.splitMode in ['equal', 'exact', 'percent']
+            && data.splits is list && data.splits.size() >= 1 && data.splits.size() <= 50)
+          ||
+          (data.type == 'settlement'
+            && data.keys().hasAll(['fromMemberId', 'toMemberId', 'method'])
+            && data.fromMemberId is string && data.fromMemberId.size() >= 1 && data.fromMemberId.size() <= 64
+            && data.toMemberId is string && data.toMemberId.size() >= 1 && data.toMemberId.size() <= 64
+            && data.fromMemberId != data.toMemberId
+            && data.method in ['upi', 'cash'])
+        );
+    }
+
+    // 1. Personal User Vault (Strictly private per authenticated owner)
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-      
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+
       match /{allSubcollections=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
       }
     }
-    
-    // Default deny for all other paths
+
+    // 2. Shared Split Groups (No-login capability token access; no public list queries)
+    match /spaces/{spaceId} {
+      // Signed-in users can list groups they belong to; unauthenticated listing is denied.
+      allow list: if isAuthenticated()
+        && ('memberUids' in resource.data)
+        && request.auth.uid in resource.data.memberUids;
+
+      // Capability read: requires holding the exact high-entropy spaceId.
+      allow get: if isValidSpaceId(spaceId);
+
+      allow create: if isValidSpaceId(spaceId)
+        && isValidSpaceDoc(request.resource.data, spaceId)
+        && (request.resource.data.creatorUid == null
+          || (isAuthenticated() && request.resource.data.creatorUid == request.auth.uid));
+
+      // Invite link collaborators can update members/timestamps while inviteActive == true,
+      // but immutable fields (id, creatorUid) and inviteActive toggle remain protected.
+      allow update: if isValidSpaceId(spaceId)
+        && isValidSpaceDoc(request.resource.data, spaceId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.creatorUid == resource.data.creatorUid
+        && ((request.resource.data.inviteActive == resource.data.inviteActive) || isSpaceCreator(resource.data))
+        && (resource.data.inviteActive == true || isSpaceCreator(resource.data));
+
+      allow delete: if isValidSpaceId(spaceId) && isSpaceCreator(resource.data);
+
+      // Subcollection: group bills & settlements
+      match /entries/{entryId} {
+        allow get, list: if isValidSpaceId(spaceId);
+
+        allow create, update: if isValidSpaceId(spaceId)
+          && isValidSpaceEntry(request.resource.data)
+          && (
+            get(/databases/$(database)/documents/spaces/$(spaceId)).data.inviteActive == true
+            || isSpaceCreator(get(/databases/$(database)/documents/spaces/$(spaceId)).data)
+          );
+
+        allow delete: if isValidSpaceId(spaceId)
+          && (
+            get(/databases/$(database)/documents/spaces/$(spaceId)).data.inviteActive == true
+            || isSpaceCreator(get(/databases/$(database)/documents/spaces/$(spaceId)).data)
+          );
+      }
+    }
+
+    // 3. Short Invite Code Lookup (Direct get only, never listable)
+    match /spaceInvites/{inviteCode} {
+      allow list: if false;
+      allow get: if isValidInviteCode(inviteCode) && resource.data.inviteActive == true;
+      allow create: if isValidInviteCode(inviteCode)
+        && request.resource.data.keys().hasAll(['spaceId', 'inviteActive'])
+        && isValidSpaceId(request.resource.data.spaceId)
+        && request.resource.data.inviteActive is bool;
+      allow update: if isValidInviteCode(inviteCode)
+        && request.resource.data.spaceId == resource.data.spaceId
+        && request.resource.data.inviteActive is bool
+        && isSpaceCreator(get(/databases/$(database)/documents/spaces/$(resource.data.spaceId)).data);
+    }
+
+    // Default deny
     match /{document=**} {
       allow read, write: if false;
     }

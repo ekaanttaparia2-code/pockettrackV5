@@ -233,7 +233,10 @@ function applyLanguage(){
     if(tipEl && lastTipIndex>=0) tipEl.textContent = MONEY_TIPS[lastTipIndex][currentLang] || MONEY_TIPS[lastTipIndex].en;
   }
   if(currentEventId) renderEventDetail();
-  else if(document.getElementById('tab-events').style.display!=='none') renderEventsList();
+  else {
+    const evSub = document.getElementById('ledger-events-subview') || document.getElementById('tab-events');
+    if(evSub && evSub.style.display!=='none' && typeof renderEventsList==='function') renderEventsList();
+  }
   // Ledger + Pro are JS-generated — re-render so they translate too.
   if(typeof renderLedger==='function') renderLedger();
   if(typeof renderProTab==='function') renderProTab();
@@ -1479,12 +1482,19 @@ function setTab(t){
     if(typeof renderFinancialDNA === 'function') renderFinancialDNA();
   }
   if(t==='events'){
-    if(typeof showEventsListView==='function') showEventsListView();
-    if(typeof renderEventsList==='function') renderEventsList();
+    setTab('ledger');
+    switchLedgerSubView('events');
+    return;
+  }
+  if(t==='split'){
+    setTab('ledger');
+    switchLedgerSubView('split');
+    return;
   }
   if(t==='ledger'){
     if(typeof ptSyncGates === 'function') ptSyncGates();
     if(typeof renderLedger === 'function') renderLedger();
+    if(typeof PocketSplit !== 'undefined' && typeof PocketSplit.render === 'function') PocketSplit.render();
   }
   if(t==='hub'){
     if(typeof renderWalletSwitcher === 'function') renderWalletSwitcher();
@@ -1623,22 +1633,26 @@ window.renderHomeContextualNudge = renderHomeContextualNudge;
 
 function switchLedgerSubView(view) {
   const peopleBtn = document.getElementById('ledger-sub-people-btn');
+  const splitBtn = document.getElementById('ledger-sub-split-btn');
   const eventsBtn = document.getElementById('ledger-sub-events-btn');
   const peopleView = document.getElementById('ledger-people-subview');
+  const splitView = document.getElementById('ledger-split-subview');
   const eventsView = document.getElementById('ledger-events-subview');
 
+  if (peopleBtn) peopleBtn.classList.toggle('active', view === 'people');
+  if (splitBtn) splitBtn.classList.toggle('active', view === 'split');
+  if (eventsBtn) eventsBtn.classList.toggle('active', view === 'events');
+
+  if (peopleView) peopleView.style.display = (view === 'people') ? 'block' : 'none';
+  if (splitView) splitView.style.display = (view === 'split') ? 'block' : 'none';
+  if (eventsView) eventsView.style.display = (view === 'events') ? 'block' : 'none';
+
   if (view === 'events') {
-    if (peopleBtn) peopleBtn.classList.remove('active');
-    if (eventsBtn) eventsBtn.classList.add('active');
-    if (peopleView) peopleView.style.display = 'none';
-    if (eventsView) eventsView.style.display = 'block';
     if (typeof showEventsListView === 'function') showEventsListView();
     if (typeof renderEventsList === 'function') renderEventsList();
+  } else if (view === 'split') {
+    if (typeof PocketSplit !== 'undefined' && typeof PocketSplit.render === 'function') PocketSplit.render();
   } else {
-    if (peopleBtn) peopleBtn.classList.add('active');
-    if (eventsBtn) eventsBtn.classList.remove('active');
-    if (peopleView) peopleView.style.display = 'block';
-    if (eventsView) eventsView.style.display = 'none';
     if (typeof renderLedger === 'function') renderLedger();
   }
 }
@@ -1696,7 +1710,9 @@ function listenToEvents(){
       events = snap.docs.map(d=>({...d.data(), _id:d.id}));
       if(typeof pendingWriteState!=='undefined') pendingWriteState.events = !!snap.metadata && snap.metadata.hasPendingWrites;
       if(typeof updateSyncIndicator==='function') updateSyncIndicator();
-      if(document.getElementById('tab-events').style.display!=='none' && document.getElementById('events-list-view').style.display!=='none'){
+      const evSub = document.getElementById('ledger-events-subview') || document.getElementById('tab-events');
+      const evList = document.getElementById('events-list-view');
+      if(evSub && evSub.style.display!=='none' && evList && evList.style.display!=='none'){
         renderEventsList();
       }
       if(currentEventId){
