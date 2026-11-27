@@ -270,10 +270,6 @@
             <span class="action-circle-icon"><i class="ti ti-clipboard-text"></i></span>
             <span class="action-circle-label">UPI Paste</span>
           </button>
-          <button class="hero-action-pill pill-split" onclick="if(typeof PocketSplit!=='undefined'){PocketSplit.openQuickSplitEntry();}else{setTab('ledger');}" title="Divide &amp; share bills with friends &amp; family">
-            <span class="action-circle-icon"><i class="ti ti-users"></i></span>
-            <span class="action-circle-label">Split</span>
-          </button>
         </div>
       </div>
 
@@ -493,12 +489,11 @@
     </div>
   </div>
 
-  <!-- TAB: LEDGER (Person Ledgers + Split Groups + Events Mini-Ledgers) -->
+  <!-- TAB: LEDGER (Person Ledgers + Events Mini-Ledgers) -->
   <div id="tab-ledger" style="display:none" class="tab-content">
-    <div class="split-toggle" id="ledger-subview-toggle" style="display:flex;gap:5px;background:rgba(255,255,255,0.06);padding:4px;border-radius:14px;margin-bottom:14px;border:1px solid rgba(255,255,255,0.1);">
-      <button class="btn btn-sm active" id="ledger-sub-people-btn" onclick="switchLedgerSubView('people')" style="flex:1;border-radius:10px;padding:8px 4px;font-size:11.5px;font-weight:600;"><i class="ti ti-notebook"></i> <span data-i18n="nav_ledger">People</span></button>
-      <button class="btn btn-sm" id="ledger-sub-split-btn" onclick="switchLedgerSubView('split')" style="flex:1;border-radius:10px;padding:8px 4px;font-size:11.5px;font-weight:700;"><i class="ti ti-users"></i> <span>Split Groups</span></button>
-      <button class="btn btn-sm" id="ledger-sub-events-btn" onclick="switchLedgerSubView('events')" style="flex:1;border-radius:10px;padding:8px 4px;font-size:11.5px;font-weight:600;"><i class="ti ti-calendar-event"></i> <span data-i18n="sec_your_events">Events</span></button>
+    <div class="split-toggle" id="ledger-subview-toggle" style="display:flex;gap:6px;background:rgba(255,255,255,0.06);padding:4px;border-radius:14px;margin-bottom:14px;border:1px solid rgba(255,255,255,0.1);">
+      <button class="btn btn-sm active" id="ledger-sub-people-btn" onclick="switchLedgerSubView('people')" style="flex:1;border-radius:10px;padding:8px 6px;font-size:12px;font-weight:600;"><i class="ti ti-users"></i> <span data-i18n="nav_ledger">Person Ledgers</span></button>
+      <button class="btn btn-sm" id="ledger-sub-events-btn" onclick="switchLedgerSubView('events')" style="flex:1;border-radius:10px;padding:8px 6px;font-size:12px;font-weight:600;"><i class="ti ti-calendar-event"></i> <span data-i18n="sec_your_events">Events & Trips</span></button>
     </div>
 
     <!-- SUBVIEW 1: PERSON LEDGERS -->
@@ -522,10 +517,7 @@
       <div id="ledger-people-list"></div>
     </div>
 
-    <!-- SUBVIEW 2: LIVE SPLIT GROUPS (Friends & Family) -->
-    <div id="ledger-split-subview" style="display:none"></div>
-
-    <!-- SUBVIEW 3: EVENTS & GROUP TRIPS -->
+    <!-- SUBVIEW 2: EVENTS & GROUP TRIPS -->
     <div id="ledger-events-subview" style="display:none">
       <div id="events-list-view">
         <div class="card">
@@ -1021,10 +1013,7 @@
 <script src="wallets.js?v=1.1.9"></script>
 <script src="daily_burn_meter.js?v=1.1.9"></script>
 <script src="digital_vault.js?v=1.1.9"></script>
-<script src="upi_qr_generator.js?v=1.2.0"></script>
-<script src="qr_encoder.js?v=1.2.0"></script>
-<script src="split_engine.js?v=1.2.0"></script>
-<script src="split_groups.js?v=1.2.0"></script>
+<script src="upi_qr_generator.js?v=1.1.9"></script>
 <script src="goal_sip_planner.js?v=1.1.9"></script>
 </body>
 </html>

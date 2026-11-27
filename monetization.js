@@ -171,11 +171,8 @@ function canAddLedgerContact(currentCount) {
   return currentCount < PT_FREE_LIMITS.ledgerContacts;
 }
 
-// Unlocked free Split Groups mode while all features stay free until monetization re-enables.
-const PT_ALL_FREE_SPLIT = true;
-
 function canCreateSpace(currentCount) {
-  if (PT_ALL_FREE_SPLIT || isPro()) return true;
+  if (isPro()) return true;
   return currentCount < PT_FREE_LIMITS.activeSpaces;
 }
 

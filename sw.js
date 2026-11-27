@@ -1,4 +1,4 @@
-const CACHE = 'pockettrack-v20-split-groups';
+const CACHE = 'pockettrack-v19-perf-mobile';
 const SHELL = [
   './',
   './index.html',
@@ -28,13 +28,9 @@ const SHELL = [
   './financial_dna.js',
   './wrapped.js',
   './shared_portfolios.js',
-  './wallets.js',
   './daily_burn_meter.js',
   './digital_vault.js',
   './upi_qr_generator.js',
-  './qr_encoder.js',
-  './split_engine.js',
-  './split_groups.js',
   './goal_sip_planner.js',
   './NotoSansDevanagari-Regular.ttf'
 ];
